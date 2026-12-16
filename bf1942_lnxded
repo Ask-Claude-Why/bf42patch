@@ -1,0 +1,44 @@
+#!/bin/sh
+# bf42serverpatch launcher: starts bf1942_lnxded.static with the .so files from preload.config preloaded.
+#
+# Install: rename the original bf1942_lnxded (e.g. to bf1942_lnxded.orig), put this file in its place,
+# and make it executable:  chmod +x bf1942_lnxded
+# bfsmd and start scripts that run ./bf1942_lnxded then start the patched server; all arguments are
+# passed on unchanged.
+#
+# Server output goes to server.log next to this script (bfsmd as a daemon throws it away).
+# Set LOG= (empty) to keep the output on the terminal:  LOG= ./bf1942_lnxded +statusMonitor 1
+
+DIR="$(dirname "$(readlink -f "$0")")"
+CONF="$DIR/preload.config"
+SERVER="$DIR/bf1942_lnxded.static"
+LOG="${LOG-$DIR/server.log}"
+
+PRELOAD=""
+if [ -f "$CONF" ]; then
+    # one .so per line; # starts a comment; paths relative to the server folder or absolute
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="$(printf '%s' "$line" | tr -d '\r' | sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//')"
+        [ -z "$line" ] && continue
+        case "$line" in
+            /*) so="$line" ;;
+            *)  so="$DIR/$line" ;;
+        esac
+        if [ -f "$so" ]; then
+            PRELOAD="${PRELOAD:+$PRELOAD:}$so"
+        else
+            echo "[preload] not found, skipped: $so" >&2
+        fi
+    done < "$CONF"
+else
+    # no preload.config: just the patch
+    [ -f "$DIR/bf42patch.so" ] && PRELOAD="$DIR/bf42patch.so"
+fi
+
+[ -n "$LOG" ] && echo "[preload] $(date '+%F %T') LD_PRELOAD=$PRELOAD" >> "$LOG"
+
+if [ -n "$LOG" ]; then
+    exec env LD_PRELOAD="$PRELOAD" "$SERVER" "$@" >> "$LOG" 2>&1
+else
+    exec env LD_PRELOAD="$PRELOAD" "$SERVER" "$@"
+fi

@@ -1,0 +1,8 @@
+# build output: the prebuilt .so goes in a GitHub release, not in git
+*.so
+*.o
+# server logs and crash reports
+*.log
+bf42patch_crash.txt
+bf42patch_bots.state
+player.txt
