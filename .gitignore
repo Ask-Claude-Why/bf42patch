@@ -1,5 +1,7 @@
-# build output: the prebuilt .so goes in a GitHub release, not in git
+# build output: the prebuilt .so / .dll go in a GitHub release, not in git
+build/
 *.so
+*.dll
 *.o
 # server logs and crash reports
 *.log

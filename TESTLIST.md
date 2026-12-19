@@ -47,6 +47,8 @@ or run `admin.debugCommands 1`. `!addping` and `!latency` only have an effect wi
 | 🟡 | Custom flag return time + `admin.flagReturnTime` | `flag_return_time` | Set 10, drop the flag: home after 10 s. Also in a map's init.con |
 | ⬜ | Artillery shells visible from artillery outside your view distance | `art_fix_enabled` | Second player fires artillery from far away (outside view distance): the shells are visible where they land |
 | ⬜ | Bot projectile crash fix | `ai_projectile_fix_enabled` | Long bot rounds with artillery / tanks: no crash |
+| 🟡 | Bot shot memory fix: "BotMain::reset hooked" and "bot reset: N remembered shot(s) removed" on Linux (Tobruk co-op) and Windows (El Alamein co-op), servers stay up | `ai_fire_memory_fix_enabled` | Tested without players: log lines, short bot runs |
+| ⬜ | Bot shot memory fix: no more crash in BotMain::updateMemory (seen 2026-12-15 with 64 bots) | `ai_fire_memory_fix_enabled` | Long rounds with 64 bots on a co-op map |
 | 🟡 | No crash when the bot manager is missing on a co-op map (crashed on Aberdeen, 2026-12-16): log "bot manager missing", the round runs | – | Co-op map change with 0 players (Aberdeen in the test list) |
 | ⬜ | Emitter spawn fix | – | Maps with emitters (smoke / fire): no spawn errors |
 | ⬜ | Vehicle kill credit: crash / burn / fall deaths credited to whoever damaged you | `vehicle_kill_credit_s` | Shoot a plane so it crashes: you get the kill |
@@ -112,3 +114,67 @@ or run `admin.debugCommands 1`. `!addping` and `!latency` only have an effect wi
 | 🟡 | Generated conf (no bf42patch.conf): byte for byte the same as release/bf42patch.conf (emitter keys, netdiag_enabled = false) | Start with BF42_CONF pointing to a missing file, compare md5 |
 | ⬜ | Live conf reload (most settings, ~1 s) | (debug) Change `hitbox_update_max_s`, check `!timers` |
 | 🟡 | Launcher + `preload.config` | Tested with a stand-in binary; start the real server with it |
+| ⬜ | Chat commands after the Windows port changes (shared hook installer, game strings): `!info`, `!rules`, `!mapvote`, `!comsettings` on Linux | Join, type the commands |
+
+## Windows (BF1942_w32ded.exe 1.61)
+
+| | Feature | How to test |
+|---|---|---|
+| 🟡 | Loader `winmm.dll`: loads the libraries from `preload.config` into `BF1942_w32ded.exe`, the server starts and opens its ports | Tested: log "[loader] loaded bf42patch.dll", UDP 14567 open |
+| 🟡 | `bf42patch.dll`: recognises the 1.61 exe, conf next to the exe (created when missing) | Tested: log lines, conf created in the server folder |
+| ⬜ | Loader in `DedicatedServer.exe`: loads nothing there, the server it starts gets the patch | Start the server through `DedicatedServer.exe` |
+| 🟡 | Chat and frame hooks installed (`[chatpatch] hook installed`, `[gamestart] update hook installed`), server keeps running | Tested: log lines, server up |
+| 🟡 | Live conf reload on Windows (`rules_line` added: "!rules: 1 line(s)") | Tested: log line |
+| 🟡 | Console commands on Windows: `admin.debugCommands [0\|1]`, `patch.privatemessage <id> <message>`, typed in the server window and in `ServerSettings.con`; wrong input gives the usage line | Tested without players: replies in `bf42patch.log` |
+| ⬜ | `patch.privatemessage` reaches the player on Windows | Join, send yourself a message from the server window |
+| 🟡 | `console_window_full_access` on Windows: typed `game.serverName "x"` works; set to false (live) it is refused again with "Unauthorised method!" | Tested without players |
+| 🟡 | More than 64 players on Windows: typed `game.serverMaxPlayers 100` -> server and browser query 100; 300 -> 255 | Tested without players: log + status query |
+| ⬜ | More than 64 players on Windows with real joins (or bots) past 64 | Fill the server |
+| ⬜ | BF42 Plus version on Windows: "[plus] player N" line on join (unmute `plus` in log_mute), warnings, `client_kick`, `game.listPlayers` shows `version:1.61+ plus:...` | Join with and without Plus, type `game.listPlayers` in the server window |
+| ⬜ | BF42Plus tags on Windows: the welcome lines with the tags reach the client | Join with Plus, check the tagged features |
+| ⬜ | Client join on the Windows server with the patch loaded | Join over LAN |
+| ⬜ | `!info`, `!com`, `!rules` on Windows: private grey replies; `private_commands` hidden | Join, type the commands |
+| 🟡 | Map vote hooks on Windows: "[mapvote] hooks installed (...) OK", all sites matched | Tested: log line |
+| 🟡 | Bots on/off live on Windows: `admin.bots 0` removes all 32 bots on Wake co-op, `admin.bots 1` refills; twice in a row; `admin.botsSoftOff` with `admin.botsSoftOffTimeout 20` removes the rest after 20 s | Tested without players: log + `game.listPlayers` |
+| 🟡 | `admin.mapVoteNextMap 0/1` on Windows | Tested: log lines |
+| ⬜ | Map vote menu on Windows: the maps, the `mapvote_item` entries and the chat entry are listed; voting an entry runs its action (bots off/on, a console line) | Join, open the vote menu, vote |
+| ⬜ | Map vote on Windows: a won map vote changes the map; with `mapvote_nextmap = true` it sets the next map and the round continues | Join, vote a map with each setting |
+| ⬜ | `!mapvote`, `!showmv`, `!botsoff`, `!botson` on Windows; bot votes use `mapvote_bots_*_time` / `_wait` | Join, type the commands |
+| ⬜ | Team balance on humans on Windows (`teambalance_humans_only`): joining humans go to the team with fewer humans; autobalance on death moves humans only on a human imbalance | Join with bots on, autobalance on |
+| 🟡 | Hit registration hooks on Windows: hooks 1, 2, 2b, 3, 3b, 4, 5, 7, 8 "OK" in `bf42patch.log` | Tested: log lines |
+| 🟡 | Hit registration on Windows with 32 bots on Wake co-op: objects recorded (vehicles, soldiers), vehicle types read (Destroyer, DiveBomber, Fighter, LightTank), bullet rewinds, bomb rewinds, in-vehicle soldier rewinds, radius growth; live conf reload; server stays up | Tested without players: debug lines in the log |
+| ⬜ | Hit registration on Windows with a human shooter: hits on moving vehicles and soldiers at ping; `!pingcom`, `!comsettings` | Join over LAN (with added ping), shoot bots |
+| ⬜ | Hit registration on Linux after the Windows port changes (shared vtable helpers, recorder split) | Join the Linux server, shoot moving vehicles and soldiers |
+| ⬜ | Map vote on Linux after the Windows port changes (shared hook installer, list and string helpers): menu entries, bots off/on, `!mapvote`, team balance | Join the Linux server, vote |
+| 🟡 | CTF time-out on Windows: Wake CTF with `game.timeLimit 1`, "captures 0 - 0 -> draw", round ends normally | Tested without players: log lines |
+| 🟡 | `game.assaultTeam` on Windows (the exe has no such command; the patch adds it): shows the value, `game.assaultTeam 2` sets it, bad input gives the usage line; Omaha Beach's scripts set it (1 and 2 logged) | Tested without players: log lines |
+| ⬜ | Assault time-out on Windows: the defending team wins when the time runs out on Omaha Beach | Play Omaha Beach to the time limit |
+| ⬜ | Empty team on Windows (`empty_team_no_loss_enabled`): conquest map, `admin.bots 0`, the map keeps running | Conquest map with bots, turn them off with no humans on one team |
+| 🟡 | `admin.flagReturnTime` on Windows (show / set per map); level path read ("bf1942/levels/Wake/") | Tested: log lines |
+| ⬜ | Flag pickup on Windows restarts the return countdown (`flag_respawn_reset_enabled`) | Join a CTF map, drop the flag, pick it up again near the end of the countdown |
+| 🟡 | Flag drop on objects on Windows: hook installs on Bocage CTF; the ray test, terrain height and water level it uses were checked under 32 bots on Wake co-op (ships, a plane, a passenger on a ship: right heights, own vehicle skipped) | Tested without players: log lines |
+| ✅ | Flag drop on objects on Windows in game (user, Bocage CTF, 2026-12-19): die with the flag on a roof, a bridge, a ship, in the water; the log says `[flagfix] flag dropped at ...: put on an object / the water / the terrain` | Join a CTF map on the Windows server |
+| 🟡 | Vehicle kill credit on Windows with 32 bots on Wake co-op: "vehicle hit ... remembered", bail-out marked, environment damage credited | Tested without players: log lines |
+| ⬜ | Vehicle kill credit on Windows with a human shooter: kill shown in the kill feed and the score | Join, shoot a vehicle so its crew crashes or bails out |
+| 🟡 | Netfix hooks on Windows: "engine value clamp ... on", "30 Hz in listed vehicles: on"; server up 8 minutes with 32 bots | Tested: log lines (the hooks run only for client connections) |
+| ⬜ | Netfix on Windows with a client: listed vehicle (set `netfix_vehicle_hz_list` to a vehicle of the map) gets the higher rate, the client is told | Join, enter the listed vehicle, check the rate (netdiag or the log) |
+| 🟡 | Crash report on Windows: an access violation in a new thread and on the game thread both write `bf42patch_crash.txt` (exception, map, mode, players, registers, backtrace into the exe, stack, log lines, modules); the server then ends | Tested: forced crashes |
+| 🟡 | Stability fixes on Windows: "30 fixes: 30 applied"; server runs with 32 bots on Wake co-op (weapons fire, round end with `game.timeLimit 1`, map change) | Tested without players: log line, 6 minutes, no crash |
+| ⬜ | Death bubble on Windows: a vehicle in a negative-heal zone is not destroyed, its crew takes damage | Drive into a death bubble (a map with one) |
+| ⬜ | Stability fixes on Windows in game: join, change map, change team, rename (names cleaned up), radio messages; no "second create player ignored" for a normal join | Join over LAN, play a round, change team and name |
+| 🟡 | Network rates on Windows: "[net] applied: type5 1200 bytes @ 20 Hz \| 80 ghosts/tick \| event budget 250" | Tested: log line |
+| ⬜ | Network rates and fast join on Windows with a client: the join loads faster (`join_boost_enabled`), the rate drops back after the join | Join over LAN with the setting on and off |
+| 🟡 | Fast join hooks on Windows: "setConnectionType OK \| handleGameEventManagerEvent OK \| GameEventManager::transmit OK" | Tested: log line (the hooks act only on client joins) |
+| 🟡 | Artillery ghosting fix on Windows with bots on El Alamein co-op: enter / exit / getRelevantObjects hooks OK, a bot in an artillery seat is marked (`hasArt=1`) | Tested without players: log lines |
+| ⬜ | Artillery ghosting fix on Windows in game: artillery shells hit targets far away that only the spotter sees | Join, fire artillery at a spotted target |
+| 🟡 | Bot projectile crash fix on Windows: "Projectile destructor hooked (vtable 0x00702b28 [3]) OK"; bots fire for 10+ minutes on El Alamein co-op without a crash | Tested without players |
+| 🟡 | Spawn emitters on Windows: "3/3 patches applied" | Tested: log lines (stock maps have no spawn emitters) |
+| ⬜ | Spawn emitters on Windows with a mod that has them (e.g. a wreck that spawns a raft) | Run such a mod, destroy the object |
+| 🟡 | Hitbox update timer on Windows: "hitbox update timer: 0.100-0.300 s"; bots play El Alamein co-op without a crash | Tested without players: log lines |
+| ⬜ | Hitbox update timer on Windows in game: `!timers`, `!min`, `!max` change it live | Join, turn on `admin.debugCommands 1`, type the commands |
+| 🟡 | Spectator camera on bots on Windows: "8/8 hooks installed" | Tested: log line |
+| ⬜ | Spectator camera on bots on Windows: a spectator can follow bots, the death camera works | Join, spectate with bots on the server |
+| ⬜ | `!addping`, `!latency`, `!hz`, `per_player_latency_enabled` and the Plus version in `player.txt` on Windows | Join, turn on `admin.debugCommands 1`, type the commands |
+| ⬜ | Linux after the Windows port of net, fast join, artillery, bot projectile, emitter, timer and spectator (shared code changed) | Run the Linux server with bots, then join |
+| 🟡 | Round winner fixes, flag fixes, kill credit, netfix, crash report and stability fixes on Linux after the Windows port changes: all hooks and patches install ("36 fixes: 20 applied, 16 already"), bots on co-op give kill-credit events, server stays up | Tested without players: log lines |
+| ⬜ | The same on Linux in game: CTF time-out, flag drop on a building, Flettner | Join the Linux server |

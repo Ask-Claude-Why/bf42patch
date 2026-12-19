@@ -1,9 +1,14 @@
 # bf42serverpatch 0.1-alpha
 
-A server-side patch for the Battlefield 1942 1.61 Linux dedicated server (`bf1942_lnxded.static`).
-It is loaded with `LD_PRELOAD`; the game files are not changed. It has run without problems on the
-test servers so far, but it has not been tested with many human players yet.
-A version for the Windows dedicated server is planned.
+A server-side patch for the Battlefield 1942 1.61 dedicated server, on Linux
+(`bf1942_lnxded.static`, loaded with `LD_PRELOAD`) and on Windows (`BF1942_w32ded.exe`, loaded
+through a `winmm.dll` in the server folder). The game files are not changed. It has run without
+problems on the test servers so far, but it has not been tested with many human players yet.
+
+**Windows**: every feature of the Linux version is there too, except the network diagnostics
+(`netdiag`); a few Linux-only settings do not apply (see [Windows](#windows)). The Windows
+version is new: it has had short test runs with bots, and only about half an hour in game with
+a player so far (stable in that time).
 
 This is an alpha: see [TESTLIST.md](TESTLIST.md) for what has been tested (in game or on the
 server only) and what has not been tested yet.
@@ -17,8 +22,8 @@ Every feature can be switched in `bf42patch.conf`; the conf explains each settin
 - **Ping compensation** for vehicles (tanks, planes, ships, bombs) and soldiers: hits land where
   the target was on the shooter's screen. The game itself only compensates soldiers; by default
   (`soldier_comp_mode = patch`) that is switched off and replaced by the patch's own rewind
-  (soldiers and vehicles both capped by `max_rewind_seconds`, default 0.3 s = the game's own
-  limit), so a soldier in a vehicle moves with the vehicle.
+  (soldiers and vehicles both capped by `max_rewind_seconds`, default 0.5 s = up to 400 ms
+  ping), so a soldier in a vehicle moves with the vehicle.
   `engine` keeps the game's own soldier compensation. Per-vehicle-type limits. See the warnings
   below.
 - **Network**: bigger update packets, a higher update rate, fast join while a player loads, a fix for
@@ -97,23 +102,26 @@ These never write `bf42patch.conf` (it stays the default). Most last until the s
 
 | File | What |
 |---|---|
-| `bf42patch.so` | the patch (prebuilt; attached to the GitHub release) |
+| `bf42patch.so` | the patch for Linux (prebuilt; attached to the GitHub release) |
+| `bf42patch.dll`, `winmm.dll` | the patch and its loader for Windows (prebuilt; attached to the GitHub release) |
 | `bf42patch.conf` | settings (tuned for an internet server); planes capped at 0.1 s, so ping is not compensated on planes (closest to vanilla dogfights) |
-| `bf42patch.noplanecap.conf` | the same settings without the plane cap: planes are compensated like tanks and ships (up to 200 ms ping), which changes dogfights the most. Use it with `BF42_CONF=./bf42patch.noplanecap.conf`, or rename it to `bf42patch.conf` |
-| `bf1942_lnxded` | launcher: starts `bf1942_lnxded.static` with the libraries from `preload.config` |
-| `preload.config` | the libraries to preload, one per line (`bf42patch.so`, plus any others you add) |
-| `src/` | the source code |
+| `bf42patch.noplanecap.conf` | the same settings without the plane cap: planes are compensated like tanks and ships (up to 400 ms ping), which changes dogfights the most. Use it with `BF42_CONF=./bf42patch.noplanecap.conf`, or rename it to `bf42patch.conf` |
+| `linux/bf1942_lnxded` | Linux launcher: starts `bf1942_lnxded.static` with the libraries from `preload.config` |
+| `linux/preload.config` | Linux: the libraries to preload, one per line (`bf42patch.so`, plus any others you add) |
+| `windows/preload.config` | Windows: the libraries the loader loads, one per line (`bf42patch.dll`, plus any others) |
+| `build-linux.sh`, `build-windows.sh` | build scripts, see [Build](#build) |
+| `src/` | the source code, see [Source layout](#source-layout) |
 
-## Install
+## Install (Linux)
 
-1. Copy `bf42patch.so`, `bf42patch.conf` and `preload.config` into the server folder
+1. Copy `bf42patch.so`, `bf42patch.conf` and `linux/preload.config` into the server folder
    (next to `bf1942_lnxded.static`). Every setting is explained in the conf.
 2. Rename the server's original `bf1942_lnxded` (for example to `bf1942_lnxded.orig`) and copy the
-   launcher `bf1942_lnxded` in its place. Make it executable:
+   launcher `linux/bf1942_lnxded` in its place. Make it executable:
 
    ```sh
    mv bf1942_lnxded bf1942_lnxded.orig
-   cp /path/to/release/bf1942_lnxded .
+   cp /path/to/release/linux/bf1942_lnxded .
    chmod +x bf1942_lnxded
    ```
 
@@ -128,14 +136,99 @@ Without the launcher: `LD_PRELOAD=./bf42patch.so ./bf1942_lnxded.static +statusM
 
 Only the static server (`bf1942_lnxded.static`, 1.61) is supported.
 
+## Windows
+
+Everything except the network diagnostics (`netdiag`). On Windows:
+- the chat commands `!info`, `!com` and `!rules`, and `private_commands`;
+- the console commands `patch.privatemessage` and `admin.debugCommands`, typed in the server
+  window or in a `.con` script such as `ServerSettings.con`;
+- `console_window_full_access` (default on): a line typed in the server window may run every
+  command, like `ServerSettings.con`. The stock server refuses most typed commands there with
+  "Unauthorised method!" (for example `game.serverName`);
+- the BF42 Plus version check (warnings, `client_kick`), the version in `game.listPlayers`,
+  BF42Plus tags (`plus_*` keys), and more than 64 players (`max_players_limit`, `max_players`;
+  `game.serverMaxPlayers` applies at once, as on Linux), and saving the version to `player.txt`;
+- the map vote: `mapvote_item` entries (bots off, soft off, on, a console line), `mapvote_nextmap`,
+  `!mapvote`, `!showmv`, `!botsoff`, `!botson`, the bot vote times and waits, team balance on
+  humans (`teambalance_humans_only`), and the console commands `admin.bots`, `admin.botsSoftOff`,
+  `admin.botsSoftOffTimeout` and `admin.mapVoteNextMap`;
+- the hit registration: ping compensation for vehicles (bullets and bombs) and soldiers, with the
+  same conf keys as on Linux (`vehicle_compensation_enabled`, `soldier_comp_mode`,
+  `max_rewind_seconds`, the `vehicle_max_rewind_s.*` limits, ...) and `!pingcom`, `!comsettings`.
+  Not on Windows: `soldier_bounding_radius` (the exe calculates the radius itself, as stock Linux
+  does) and the obsolete `recorder_physics_node_enabled` / `broad_phase_inject_enabled`;
+- the round winner fixes (`ctf_draw_fix_enabled`, `assault_team_fix_enabled`,
+  `empty_team_no_loss_enabled`). The Windows exe has no `game.assaultTeam` command at all, so the
+  assault maps' scripts could not set the defending team there; the patch adds the command
+  (`game.assaultTeam` alone shows the value, `game.assaultTeam 1|2` sets it);
+- the CTF flag fixes: a dropped flag lands on buildings, bridges and ships and stays above water
+  (`flag_drop_on_objects_enabled`; on Windows a hook that does the same ray test as the Linux
+  patch), the flag return time (`flag_return_time`, `admin.flagReturnTime`) and the countdown
+  reset on every pickup (`flag_respawn_reset_enabled`);
+- the vehicle kill credit (`vehicle_kill_credit_s`, `vehicle_kill_credit_teamkills`);
+- the Flettner freeze fix and the update rate in listed vehicles (`netfix_engine_clamp`,
+  `netfix_vehicle_hz`, `netfix_vehicle_hz_notify`, `netfix_vehicle_hz_list`) and `!hz`;
+- the network rates (`net_*` keys), the fast join (`join_boost_enabled`, `join_hz`,
+  `join_packet_bytes`, `join_event_budget`), the artillery ghosting fix (`art_fix_enabled`), the
+  bot crash fixes (`ai_projectile_fix_enabled`, `ai_fire_memory_fix_enabled`), the spawn emitters on the dedicated
+  server (`emitter_*`), the hitbox update timer (`hitbox_update_min_s`, `hitbox_update_max_s`,
+  `!min`, `!max`, `!timers`) and the spectator camera on bots, with the debug commands `!addping`,
+  `!latency` and `per_player_latency_enabled`;
+- crash reports (`crash_report_enabled`): `bf42patch_crash.txt` in the server folder gets the
+  exception (code, address), map, mod, players, registers, a backtrace and the raw stack with code
+  addresses marked (`exe 0x...` in `BF1942_w32ded.exe`, `dll+0x...` in `bf42patch.dll`, other
+  modules by name), the last 64 log lines and the loaded modules. The server then ends as before;
+- the stability and security fixes (30 for the Windows exe, see
+  [Stability and security fixes](#stability-and-security-fixes));
+- live conf reload (logging, rules, `client_kick`, `console_window_full_access`, `mapvote_*`, the
+  hit registration keys). The patch's messages, also the replies to the console commands, go to
+`bf42patch.log` in the server folder: the server window shows only the game's own text.
+
+Install: copy `winmm.dll`, `bf42patch.dll`, `bf42patch.conf` and `windows/preload.config` into the
+server folder, next to `BF1942_w32ded.exe`. Start the server as usual (also through
+`DedicatedServer.exe`).
+
+How it loads: Windows loads `winmm.dll` from the exe's folder first. This `winmm.dll` passes every
+call on to the real one in the Windows system folder, and in `BF1942_w32ded.exe` (only there) it
+loads the libraries listed in `preload.config`, before the game starts. To remove the patch,
+delete `winmm.dll`. The conf is read from the server folder (or `BF42_CONF`). Only
+`BF1942_w32ded.exe` 1.61 is supported; on another exe the patch installs nothing and says so.
+
 ## Build
 
-On the Linux server itself (32-bit g++ needed, e.g. `apt install g++-multilib`):
+Linux, on the server itself (32-bit g++ needed, e.g. `apt install g++-multilib`):
 
 ```sh
-cd src
-COPY_TO= sh build.sh        # builds src/bf42patch.so
+sh build-linux.sh                         # -> build/linux/bf42patch.so
+COPY_TO=/path/to/server sh build-linux.sh # and copy it into the server folder
 ```
+
+Windows, with MinGW-w64 for 32-bit Windows: on Linux `apt install g++-mingw-w64-i686`, on Windows
+the MSYS2 "MINGW32" shell with `pacman -S mingw-w64-i686-gcc` (then `CXX=g++`):
+
+```sh
+sh build-windows.sh                       # -> build/windows/bf42patch.dll and winmm.dll
+```
+
+The built-in conf (written when `bf42patch.conf` is missing) is made from `bf42patch.conf` by
+both scripts.
+
+## Source layout
+
+| Folder | What |
+|---|---|
+| `src/common/` | shared by both builds: conf, logging, helpers, version, built-in conf |
+| `src/features/` | the features (all built for Linux; the ported ones also for Windows) |
+| `src/linux/` | Linux entry point, memory protection, the game addresses of `bf1942_lnxded.static` |
+| `src/windows/` | Windows entry point, memory protection, the game addresses of `BF1942_w32ded.exe` |
+| `src/windows/loader/` | the loader `winmm.dll` |
+
+The game addresses have the same names on both (`addresses.h`); a feature is built for Windows
+once all of its addresses are in `src/windows/addresses.h`. `platform_features.h` (in `linux/` and
+`windows/`) lists which features a build has, so for example the chat commands of a feature that
+is not ported yet are left out. Shared helpers: `common/hook.h` (function hooks with a byte check),
+`common/engine.h` (calling the game's C++ functions on both compilers) and `engine_string.h` (a
+game `std::string`, one per platform).
 
 ## Warnings
 
@@ -155,7 +248,7 @@ A higher plane cap also compensates ping (0.3 = up to 200 ms) and changes dogfig
 `bf42patch.noplanecap.conf` has no plane cap at all: planes then follow `max_rewind_seconds` like
 every other vehicle.
 
-The longest total rewind is `max_rewind_seconds` (default 0.3 s = up to 200 ms ping + that 100 ms).
+The longest total rewind is `max_rewind_seconds` (default 0.5 s = up to 400 ms ping + that 100 ms).
 Set `vehicle_compensation_enabled = false` to keep vanilla air combat.
 
 `soldier_comp_mode = patch` (default) replaces a part of the game's own hit code and is new. It
@@ -239,6 +332,11 @@ Many server binaries in use already contain some of these fixes. A fix is only a
 server binary still has the stock 1.61 bytes; a fix that is already there is left as it is, and
 where a binary has something else at that place the fix is skipped. The server log shows the
 result, for example `[stability] 36 fixes: 20 applied, 16 already in the server binary, 0 skipped`.
+
+On Windows (`BF1942_w32ded.exe` 1.61) the same problems were looked up in the Windows exe and
+fixed there where it has them: 30 fixes (`[stability] 30 fixes: 30 applied`), including the death
+bubble change (`death_bubble_crew_damage`). Some are not needed on Windows (that code already
+checks, or works differently; the IP address byte order is already right there).
 
 Changes you may notice:
 
