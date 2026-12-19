@@ -106,24 +106,36 @@ These never write `bf42patch.conf` (it stays the default). Most last until the s
 | `bf42patch.dll`, `winmm.dll` | the patch and its loader for Windows (prebuilt; attached to the GitHub release) |
 | `bf42patch.conf` | settings (tuned for an internet server); planes capped at 0.1 s, so ping is not compensated on planes (closest to vanilla dogfights) |
 | `bf42patch.noplanecap.conf` | the same settings without the plane cap: planes are compensated like tanks and ships (up to 400 ms ping), which changes dogfights the most. Use it with `BF42_CONF=./bf42patch.noplanecap.conf`, or rename it to `bf42patch.conf` |
-| `linux/bf1942_lnxded` | Linux launcher: starts `bf1942_lnxded.static` with the libraries from `preload.config` |
-| `linux/preload.config` | Linux: the libraries to preload, one per line (`bf42patch.so`, plus any others you add) |
-| `windows/preload.config` | Windows: the libraries the loader loads, one per line (`bf42patch.dll`, plus any others) |
+| `linux/bf1942_lnxded` | Linux launcher (in the Linux download: in the root): starts `bf1942_lnxded.static` with the libraries from `preload.config` |
+| `linux/preload.config` | Linux (in the download: in the root): the libraries to preload, one per line (`bf42patch.so`, plus any others you add) |
+| `windows/preload.config` | Windows (in the download: in the root): the libraries the loader loads, one per line (`bf42patch.dll`, plus any others) |
 | `build-linux.sh`, `build-windows.sh` | build scripts, see [Build](#build) |
 | `src/` | the source code, see [Source layout](#source-layout) |
 
 ## Install (Linux)
 
-1. Copy `bf42patch.so`, `bf42patch.conf` and `linux/preload.config` into the server folder
-   (next to `bf1942_lnxded.static`). Every setting is explained in the conf.
-2. Rename the server's original `bf1942_lnxded` (for example to `bf1942_lnxded.orig`) and copy the
-   launcher `linux/bf1942_lnxded` in its place. Make it executable:
+0. Make backups first. The patch does not change `bf1942_lnxded.static` (it patches the running
+   server in memory only), but keep a copy anyway; when updating, also keep the old patch and conf:
+
+   ```sh
+   cp -p bf1942_lnxded.static bf1942_lnxded.static.bak
+   [ -f bf42patch.so ]   && cp -p bf42patch.so bf42patch.so.bak
+   [ -f bf42patch.conf ] && cp -p bf42patch.conf bf42patch.conf.bak
+   ```
+
+1. Copy `bf42patch.so`, `bf42patch.conf` and `preload.config` from the Linux download into the
+   server folder (next to `bf1942_lnxded.static`). Every setting is explained in the conf. (In the
+   source, the launcher and `preload.config` are in `linux/`.)
+2. Rename the server's original launcher `bf1942_lnxded` (for example to `bf1942_lnxded.orig`;
+   this is its backup) and copy the launcher `bf1942_lnxded` from the download in its place. Make it executable:
 
    ```sh
    mv bf1942_lnxded bf1942_lnxded.orig
-   cp /path/to/release/linux/bf1942_lnxded .
+   cp /path/to/download/bf1942_lnxded .
    chmod +x bf1942_lnxded
    ```
+
+   To remove the patch, put the original back: `mv bf1942_lnxded.orig bf1942_lnxded`.
 
 3. Start the server as usual (`./bf1942_lnxded +statusMonitor 1`, or through bfsmd). The launcher
    passes all arguments on. Server output goes to `server.log`; run `LOG= ./bf1942_lnxded ...` to
@@ -184,9 +196,9 @@ Everything except the network diagnostics (`netdiag`). On Windows:
   hit registration keys). The patch's messages, also the replies to the console commands, go to
 `bf42patch.log` in the server folder: the server window shows only the game's own text.
 
-Install: copy `winmm.dll`, `bf42patch.dll`, `bf42patch.conf` and `windows/preload.config` into the
-server folder, next to `BF1942_w32ded.exe`. Start the server as usual (also through
-`DedicatedServer.exe`).
+Install: copy `winmm.dll`, `bf42patch.dll`, `bf42patch.conf` and `preload.config` (from the
+Windows download; in the source: `windows/preload.config`) into the server folder, next to
+`BF1942_w32ded.exe`.
 
 How it loads: Windows loads `winmm.dll` from the exe's folder first. This `winmm.dll` passes every
 call on to the real one in the Windows system folder, and in `BF1942_w32ded.exe` (only there) it
